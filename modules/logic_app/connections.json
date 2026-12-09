@@ -60,6 +60,18 @@
       },
       "triggerUrl": "https://${function_name}.azurewebsites.net/api/transient"
     },
+    "tag-replacements-connection": {
+      "authentication": {
+        "name": "Code",
+        "type": "QueryString",
+        "value": "@appsetting('function_app_key')"
+      },
+      "displayName": "tag-replacements",
+      "function": {
+        "id": "${function_id}/functions/tag_replacements"
+      },
+      "triggerUrl": "https://${function_name}.azurewebsites.net/api/tag_replacements"
+    },
     "instance-refresh-worker-connection": {
       "authentication": {
         "name": "Code",

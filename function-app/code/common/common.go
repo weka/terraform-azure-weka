@@ -20,6 +20,7 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/authorization/armauthorization/v2"
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v5"
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v4"
+	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/resources/armresources"
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/storage/armstorage"
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/blob"
@@ -46,6 +47,8 @@ const (
 	// NFS VMs tag
 	NfsInterfaceGroupPortKey   = "nfs_interface_group_port"
 	NfsInterfaceGroupPortValue = "ready"
+	// backends scale down refused to deactivate for capacity; scale_up creates a replacement for each
+	WekaReplaceTagKey = "weka_replace"
 )
 
 var (
@@ -2372,6 +2375,35 @@ func UpdateTagsOnVm(ctx context.Context, subscriptionId, resourceGroupName, vmNa
 		err = fmt.Errorf("cannot update tags on vm %s: %v", vmName, err)
 		logger.Error().Err(err).Send()
 		return err
+	}
+	return nil
+}
+
+// UpdateScaleSetTag merges (or, with remove, deletes) a single tag on the scale set through the Tags API.
+// Merge/Delete leave the other tags alone: scale_up writes the scale set tags concurrently, a whole-map write would race with it.
+func UpdateScaleSetTag(ctx context.Context, subscriptionId, resourceGroupName, vmScaleSetName, key, value string, remove bool) error {
+	credential, err := getCredential(ctx)
+	if err != nil {
+		return err
+	}
+
+	client, err := armresources.NewTagsClient(subscriptionId, credential, nil)
+	if err != nil {
+		return err
+	}
+
+	scope := fmt.Sprintf("subscriptions/%s/resourceGroups/%s/providers/Microsoft.Compute/virtualMachineScaleSets/%s",
+		subscriptionId, resourceGroupName, vmScaleSetName)
+	operation := armresources.TagsPatchOperationMerge
+	if remove {
+		operation = armresources.TagsPatchOperationDelete
+	}
+	_, err = client.UpdateAtScope(ctx, scope, armresources.TagsPatchResource{
+		Operation:  &operation,
+		Properties: &armresources.Tags{Tags: map[string]*string{key: &value}},
+	}, nil)
+	if err != nil {
+		return fmt.Errorf("cannot update tag %s on scale set %s: %w", key, vmScaleSetName, err)
 	}
 	return nil
 }

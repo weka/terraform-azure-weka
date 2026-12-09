@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v5"
 	"github.com/weka/go-cloud-lib/logging"
 	"github.com/weka/go-cloud-lib/protocol"
 
@@ -27,6 +29,8 @@ var (
 	nfsStateBlobName   = os.Getenv("NFS_STATE_BLOB_NAME")
 	nfsScaleSetName    = os.Getenv("NFS_VMSS_NAME")
 	vmssConfigStr      = os.Getenv("VMSS_CONFIG")
+	// 0 (or unset) disables replacing backends scale down refused to deactivate
+	maxConcurrentReplacements, _ = strconv.Atoi(os.Getenv("MAX_CONCURRENT_REPLACEMENTS"))
 	// initial state of the cluster
 	initialClusterSize, _ = strconv.Atoi(os.Getenv("INITIAL_CLUSTER_SIZE"))
 	clusterizeTarget, _   = strconv.Atoi(os.Getenv("CLUSTERIZATION_TARGET"))
@@ -124,6 +128,10 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	replacing := countReplacements(scaleSet, maxConcurrentReplacements)
+	targetSize := state.DesiredSize + replacing
+	logger.Info().Msgf("Number of backends being replaced is: %d", replacing)
+
 	returnMsg := ""
 	// after vmss creation we need to wait until vmss is clusterized
 	if !state.Clusterized {
@@ -150,7 +158,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 					"vmss custom data changed (hash %s -> %s)", currentConfig.CustomDataHash, vmssConfig.CustomDataHash)
 			}
 
-			err := handleVmssUpdate(ctx, currentConfig, &vmssConfig, stateParams, state.DesiredSize)
+			err := handleVmssUpdate(ctx, currentConfig, &vmssConfig, stateParams, targetSize)
 			if err != nil {
 				common.WriteErrorResponse(w, err)
 				return
@@ -162,12 +170,12 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Scale up latest vmss if needed
-	err = common.ScaleUp(ctx, subscriptionId, resourceGroupName, *scaleSet.Name, int64(state.DesiredSize))
+	err = common.ScaleUp(ctx, subscriptionId, resourceGroupName, *scaleSet.Name, int64(targetSize))
 	if err != nil {
 		common.WriteErrorResponse(w, err)
 		return
 	}
-	returnMsg = fmt.Sprintf("%s; scaled up vmss %s to size %d successfully", returnMsg, *scaleSet.Name, state.DesiredSize)
+	returnMsg = fmt.Sprintf("%s; scaled up vmss %s to size %d successfully", returnMsg, *scaleSet.Name, targetSize)
 	logger.Info().Msg(returnMsg)
 
 	// handle NFS vmss
@@ -181,6 +189,17 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	common.WriteSuccessResponse(w, returnMsg)
+}
+
+func countReplacements(scaleSet *armcompute.VirtualMachineScaleSet, limit int) int {
+	if limit <= 0 {
+		return 0
+	}
+	v := scaleSet.Tags[common.WekaReplaceTagKey]
+	if v == nil || *v == "" {
+		return 0
+	}
+	return min(len(strings.Split(*v, ",")), limit)
 }
 
 func handleNFSScaleUp(ctx context.Context) (message string, err error) {

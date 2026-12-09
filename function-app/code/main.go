@@ -16,6 +16,7 @@ import (
 	"weka-deployment/functions/scale_down"
 	"weka-deployment/functions/scale_up"
 	"weka-deployment/functions/status"
+	"weka-deployment/functions/tag_replacements"
 	"weka-deployment/functions/terminate"
 	"weka-deployment/functions/transient"
 
@@ -46,6 +47,7 @@ func main() {
 	mux.Handle("/join_finalization", logging.LoggingMiddleware(join_finalization.Handler))
 	mux.Handle("/scale_down", logging.LoggingMiddleware(scale_down.Handler))
 	mux.Handle("/terminate", logging.LoggingMiddleware(terminate.Handler))
+	mux.Handle("/tag_replacements", logging.LoggingMiddleware(tag_replacements.Handler))
 	mux.Handle("/transient", logging.LoggingMiddleware(transient.Handler))
 	mux.Handle("/resize", logging.LoggingMiddleware(resize.Handler))
 	mux.Handle("/instance_refresh", logging.LoggingMiddleware(instance_refresh.Handler))
