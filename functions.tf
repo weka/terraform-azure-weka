@@ -184,9 +184,10 @@ locals {
 
     BACKEND_LB_IP = var.create_lb ? azurerm_lb.backend_lb[0].private_ip_address : ""
     # state
-    INITIAL_CLUSTER_SIZE  = var.cluster_size
-    CLUSTERIZATION_TARGET = local.clusterization_target
-    VMSS_CONFIG           = local.vmss_config
+    INITIAL_CLUSTER_SIZE        = var.cluster_size
+    CLUSTERIZATION_TARGET       = local.clusterization_target
+    MAX_CONCURRENT_REPLACEMENTS = var.max_concurrent_replacements
+    VMSS_CONFIG                 = local.vmss_config
     # init script inputs
     APT_REPO_SERVER                   = var.apt_repo_server
     CGROUPS_MODE                      = var.weka_cgroups_mode

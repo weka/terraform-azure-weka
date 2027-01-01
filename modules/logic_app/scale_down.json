@@ -83,6 +83,24 @@
           ]
         },
         "type": "Function"
+      },
+      "record-replacements": {
+        "inputs": {
+          "body": "@body('scale-down')",
+          "function": {
+            "connectionName": "record-replacements-connection"
+          },
+          "method": "POST",
+          "retryPolicy": {
+            "type": "none"
+          }
+        },
+        "runAfter": {
+          "transient": [
+            "SUCCEEDED"
+          ]
+        },
+        "type": "Function"
       }
     },
     "contentVersion": "1.0.0.0",

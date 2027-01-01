@@ -1,6 +1,7 @@
 package scale_up
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -124,6 +125,16 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	targetSize := state.DesiredSize
+	if state.Clusterized {
+		replacements, toAdd, reason := common.PlanReplacements(ctx, stateStorageName, stateContainerName)
+		if len(replacements.Refused) > 0 || reason != "" {
+			logger.Info().Msgf("backends to replace %v: adding %d instances above desired size (%s)",
+				replacements.Refused, toAdd, cmp.Or(reason, "ok"))
+		}
+		targetSize += toAdd
+	}
+
 	returnMsg := ""
 	// after vmss creation we need to wait until vmss is clusterized
 	if !state.Clusterized {
@@ -150,7 +161,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 					"vmss custom data changed (hash %s -> %s)", currentConfig.CustomDataHash, vmssConfig.CustomDataHash)
 			}
 
-			err := handleVmssUpdate(ctx, currentConfig, &vmssConfig, stateParams, state.DesiredSize)
+			err := handleVmssUpdate(ctx, currentConfig, &vmssConfig, stateParams, targetSize)
 			if err != nil {
 				common.WriteErrorResponse(w, err)
 				return
@@ -162,12 +173,12 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Scale up latest vmss if needed
-	err = common.ScaleUp(ctx, subscriptionId, resourceGroupName, *scaleSet.Name, int64(state.DesiredSize))
+	err = common.ScaleUp(ctx, subscriptionId, resourceGroupName, *scaleSet.Name, int64(targetSize))
 	if err != nil {
 		common.WriteErrorResponse(w, err)
 		return
 	}
-	returnMsg = fmt.Sprintf("%s; scaled up vmss %s to size %d successfully", returnMsg, *scaleSet.Name, state.DesiredSize)
+	returnMsg = fmt.Sprintf("%s; scaled up vmss %s to size %d successfully", returnMsg, *scaleSet.Name, targetSize)
 	logger.Info().Msg(returnMsg)
 
 	// handle NFS vmss

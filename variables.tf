@@ -95,6 +95,17 @@ variable "cluster_size" {
   }
 }
 
+variable "max_concurrent_replacements" {
+  type        = number
+  description = "Maximum number of backend instances created at a time to replace backends that WEKA refuses to deactivate because the remaining capacity cannot hold the filesystems. Set to 0 to disable."
+  default     = 1
+
+  validation {
+    condition     = var.max_concurrent_replacements >= 0
+    error_message = "max_concurrent_replacements must be greater than or equal to 0."
+  }
+}
+
 variable "source_image_id" {
   type        = string
   default     = null
@@ -484,7 +495,7 @@ variable "function_app_storage_account_container_prefix" {
 variable "function_app_version" {
   type        = string
   description = "Function app code version (hash)"
-  default     = "e838a6d8ed8a8cf9e5033e70df41fcf1"
+  default     = "16d6b18a6c2d54de2b6fdd9f08a27578"
 }
 
 variable "function_app_dist" {
