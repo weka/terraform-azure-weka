@@ -249,6 +249,10 @@ func GetRefreshStatus(ctx context.Context, vmssParams *common.ScaleSetParams, st
 	for _, update := range state.Updates {
 		result.UpdatesLog = append(result.UpdatesLog, update)
 	}
+	if !vmssParams.Flexible {
+		replacements := common.GetReplacementsStatus(ctx, stateParams.StorageName, stateParams.ContainerName, state)
+		result.Replacements = &replacements
+	}
 	return result, nil
 }
 

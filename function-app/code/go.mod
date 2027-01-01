@@ -14,7 +14,7 @@ require (
 	github.com/google/go-cmp v0.6.0
 	github.com/google/uuid v1.6.0
 	github.com/lithammer/dedent v1.1.0
-	github.com/weka/go-cloud-lib v0.0.0-20261106074944-30d3c719e586
+	github.com/weka/go-cloud-lib v0.0.0-20261130155735-9c2ac906a77d
 )
 
 require (

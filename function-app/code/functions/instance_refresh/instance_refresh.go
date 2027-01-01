@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	instanceRefreshStateBlobName = "instance-refresh-state"
+	instanceRefreshStateBlobName = common.InstanceRefreshStateBlobName
 	defaultScaleUpInterval       = 2
 )
 
@@ -362,6 +362,27 @@ func handleStart(
 			Phase:     protocol.InstanceRefreshPhaseIdle,
 			LastError: &errStr,
 		}, nil
+	}
+
+	// A replacement adds an instance the refresh does not count, and terminating the replaced backend
+	// would count as an unexpected replacement: wait for pending replacements first.
+	if common.MaxConcurrentReplacements() > 0 {
+		replacements, err := common.ReadReplacements(ctx, common.BlobObjParams{
+			StorageName:   clusterStateParams.StorageName,
+			ContainerName: clusterStateParams.ContainerName,
+			BlobName:      common.ReplacementsBlobName,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("cannot check pending backend replacements: %w", err)
+		}
+		if len(replacements.Refused) > 0 {
+			errStr := fmt.Sprintf("backend replacement in progress (%d instances): retry after it completes", len(replacements.Refused))
+			logger.Info().Msgf("Cannot start new refresh: %s", errStr)
+			return &protocol.InstanceRefreshProgress{
+				Phase:     protocol.InstanceRefreshPhaseIdle,
+				LastError: &errStr,
+			}, nil
+		}
 	}
 
 	// Log what we're overwriting (if anything)

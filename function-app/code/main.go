@@ -10,6 +10,7 @@ import (
 	"weka-deployment/functions/fetch"
 	"weka-deployment/functions/join_finalization"
 	"weka-deployment/functions/protect"
+	"weka-deployment/functions/record_replacements"
 	"weka-deployment/functions/report"
 	"weka-deployment/functions/resize"
 	"weka-deployment/functions/instance_refresh"
@@ -46,6 +47,7 @@ func main() {
 	mux.Handle("/join_finalization", logging.LoggingMiddleware(join_finalization.Handler))
 	mux.Handle("/scale_down", logging.LoggingMiddleware(scale_down.Handler))
 	mux.Handle("/terminate", logging.LoggingMiddleware(terminate.Handler))
+	mux.Handle("/record_replacements", logging.LoggingMiddleware(record_replacements.Handler))
 	mux.Handle("/transient", logging.LoggingMiddleware(transient.Handler))
 	mux.Handle("/resize", logging.LoggingMiddleware(resize.Handler))
 	mux.Handle("/instance_refresh", logging.LoggingMiddleware(instance_refresh.Handler))

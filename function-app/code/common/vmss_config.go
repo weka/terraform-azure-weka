@@ -132,6 +132,8 @@ type VMSSStateVerbose struct {
 	CurrentCustomDataHash string            `json:"current_custom_data_hash"`
 	NeedUpdate            bool              `json:"need_update"`
 	UpdatesLog            []protocol.Update `json:"updates,omitempty"`
+	// backends vmss only
+	Replacements *ReplacementsStatus `json:"replacements,omitempty"`
 }
 
 func ToEnumStrValue[T interface{ ~string }](val string, possibleEnumValues []T) (*T, error) {
